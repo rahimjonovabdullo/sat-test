@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAT Test</title>
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; background:#f4f6fb; margin:0; padding:16px; }
+  .header { font-size:20px; font-weight:bold; margin-bottom:4px; }
+  .progress-wrap { background:#e2e6f0; border-radius:8px; height:8px; overflow:hidden; margin:12px 0; }
+  .progress-bar { background:#2f6bff; height:100%; width:0%; transition:0.3s; }
+  .progress-text { font-size:13px; color:#555; margin-bottom:16px; }
+  .q-card { background:#fff; border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+  .q-num { display:inline-block; background:#e8edff; color:#2f4bff; font-weight:bold; border-radius:8px; padding:4px 10px; margin-bottom:10px; }
+  .options { display:flex; gap:8px; flex-wrap:wrap; }
+  .opt-btn { flex:1; min-width:60px; padding:12px 0; text-align:center; border-radius:10px; border:1px solid #d5dbea; background:#f0f2f8; font-weight:bold; cursor:pointer; }
+  .opt-btn.selected { background:#2f6bff; color:#fff; border-color:#2f6bff; }
+  .grid-input { width:100%; box-sizing:border-box; padding:12px; border-radius:10px; border:1px solid #d5dbea; font-size:16px; }
+  .submit-btn { width:100%; padding:16px; background:#2f6bff; color:#fff; border:none; border-radius:12px; font-size:16px; font-weight:bold; margin-top:10px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<div class="header">SAT MOCK</div>
+<div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+<div class="progress-text" id="progressText">0 / 0 javob</div>
+
+<div id="questions"></div>
+<button class="submit-btn" id="submitBtn">Yakunlash va yuborish</button>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+const params = new URLSearchParams(window.location.search);
+const code = params.get("code") || "";
+const qParam = params.get("q") || "";
+
+// qParam format: "1M2M3M4M5M6G7G" -> raqam + M(mc)/G(grid)
+const questions = [];
+let i = 0;
+while (i < qParam.length) {
+  let numStr = "";
+  while (i < qParam.length && qParam[i] >= '0' && qParam[i] <= '9') {
+    numStr += qParam[i];
+    i++;
+  }
+  const type = qParam[i];
+  i++;
+  if (numStr) questions.push({ id: parseInt(numStr), type: type === 'G' ? 'grid' : 'mc' });
+}
+
+const answers = {};
+
+function updateProgress() {
+  const answered = Object.keys(answers).length;
+  const total = questions.length;
+  const pct = total ? Math.round((answered / total) * 100) : 0;
+  document.getElementById("progressBar").style.width = pct + "%";
+  document.getElementById("progressText").innerText = `${answered} / ${total} javob`;
+}
+
+function render() {
+  const container = document.getElementById("questions");
+  container.innerHTML = "";
+  questions.forEach(q => {
+    const card = document.createElement("div");
+    card.className = "q-card";
+
+    const num = document.createElement("div");
+    num.className = "q-num";
+    num.innerText = q.id;
+    card.appendChild(num);
+
+    if (q.type === "mc") {
+      const optsWrap = document.createElement("div");
+      optsWrap.className = "options";
+      ["A", "B", "C", "D"].forEach(letter => {
+        const btn = document.createElement("div");
+        btn.className = "opt-btn" + (answers[q.id] === letter ? " selected" : "");
+        btn.innerText = letter;
+        btn.onclick = () => {
+          answers[q.id] = letter;
+          updateProgress();
+          render();
+        };
+        optsWrap.appendChild(btn);
+      });
+      card.appendChild(optsWrap);
+    } else {
+      const input = document.createElement("input");
+      input.className = "grid-input";
+      input.maxLength = 5;
+      input.placeholder = "Javobni yozing (max 5 belgi)";
+      input.value = answers[q.id] || "";
+      input.oninput = (e) => {
+        answers[q.id] = e.target.value.slice(0, 5);
+        updateProgress();
+      };
+      card.appendChild(input);
+    }
+
+    container.appendChild(card);
+  });
+  updateProgress();
+}
+
+render();
+
+document.getElementById("submitBtn").onclick = () => {
+  const payload = { code: code, answers: answers };
+  tg.sendData(JSON.stringify(payload));
+  tg.close();
+};
+</script>
+
+</body>
+</html>
