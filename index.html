@@ -17,16 +17,26 @@
   .opt-btn.selected { background:#2f6bff; color:#fff; border-color:#2f6bff; }
   .grid-input { width:100%; box-sizing:border-box; padding:12px; border-radius:10px; border:1px solid #d5dbea; font-size:16px; }
   .submit-btn { width:100%; padding:16px; background:#2f6bff; color:#fff; border:none; border-radius:12px; font-size:16px; font-weight:bold; margin-top:10px; cursor:pointer; }
+  .code-input { width:100%; box-sizing:border-box; padding:14px; border-radius:10px; border:1px solid #d5dbea; font-size:18px; text-align:center; letter-spacing:2px; margin-bottom:14px; }
+  .error-text { color:#e0304a; font-size:14px; margin-bottom:10px; display:none; }
 </style>
 </head>
 <body>
 
-<div class="header">SAT MOCK</div>
-<div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
-<div class="progress-text" id="progressText">0 / 0 javob</div>
+<div id="codeScreen">
+  <div class="header">Test kodini kiriting</div>
+  <input type="text" id="codeInput" class="code-input" placeholder="Masalan: X9VE6K" maxlength="10">
+  <div class="error-text" id="codeError">Bunday kod topilmadi. Qaytadan urinib ko'ring.</div>
+  <button class="submit-btn" id="codeSubmitBtn">Testga kirish</button>
+</div>
 
-<div id="questions"></div>
-<button class="submit-btn" id="submitBtn">Yakunlash va yuborish</button>
+<div id="testScreen" style="display:none;">
+  <div class="header">SAT MOCK</div>
+  <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+  <div class="progress-text" id="progressText">0 / 0 javob</div>
+  <div id="questions"></div>
+  <button class="submit-btn" id="submitBtn">Yakunlash va yuborish</button>
+</div>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
@@ -34,24 +44,33 @@ const tg = window.Telegram.WebApp;
 tg.expand();
 
 const params = new URLSearchParams(window.location.search);
-const code = params.get("code") || "";
-const qParam = params.get("q") || "";
-
-// qParam format: "1M2M3M4M5M6G7G" -> raqam + M(mc)/G(grid)
-const questions = [];
-let i = 0;
-while (i < qParam.length) {
-  let numStr = "";
-  while (i < qParam.length && qParam[i] >= '0' && qParam[i] <= '9') {
-    numStr += qParam[i];
-    i++;
-  }
-  const type = qParam[i];
-  i++;
-  if (numStr) questions.push({ id: parseInt(numStr), type: type === 'G' ? 'grid' : 'mc' });
+let allTests = {};
+try {
+  const encoded = params.get("tests") || "";
+  const decoded = decodeURIComponent(escape(atob(encoded)));
+  allTests = JSON.parse(decoded);
+} catch (e) {
+  allTests = {};
 }
 
+let currentCode = "";
+let questions = [];
 const answers = {};
+
+document.getElementById("codeSubmitBtn").onclick = () => {
+  const code = document.getElementById("codeInput").value.trim().toUpperCase();
+  if (!allTests[code]) {
+    document.getElementById("codeError").style.display = "block";
+    return;
+  }
+  document.getElementById("codeError").style.display = "none";
+  currentCode = code;
+  const test = allTests[code];
+  questions = test.order.map(qid => ({ id: qid, type: test.types[qid] }));
+  document.getElementById("codeScreen").style.display = "none";
+  document.getElementById("testScreen").style.display = "block";
+  render();
+};
 
 function updateProgress() {
   const answered = Object.keys(answers).length;
@@ -106,10 +125,8 @@ function render() {
   updateProgress();
 }
 
-render();
-
 document.getElementById("submitBtn").onclick = () => {
-  const payload = { code: code, answers: answers };
+  const payload = { code: currentCode, answers: answers };
   tg.sendData(JSON.stringify(payload));
   tg.close();
 };
