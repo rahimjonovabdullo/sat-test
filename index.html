@@ -43,33 +43,31 @@
 const tg = window.Telegram.WebApp;
 tg.expand();
 
-const params = new URLSearchParams(window.location.search);
-let allTests = {};
-try {
-  const encoded = params.get("tests") || "";
-  const decoded = decodeURIComponent(escape(atob(encoded)));
-  allTests = JSON.parse(decoded);
-} catch (e) {
-  allTests = {};
-}
+const API_URL = "https://sat-bot-production-2c33.up.railway.app/api/test";
 
 let currentCode = "";
 let questions = [];
 const answers = {};
 
-document.getElementById("codeSubmitBtn").onclick = () => {
+document.getElementById("codeSubmitBtn").onclick = async () => {
   const code = document.getElementById("codeInput").value.trim().toUpperCase();
-  if (!allTests[code]) {
-    document.getElementById("codeError").style.display = "block";
-    return;
-  }
   document.getElementById("codeError").style.display = "none";
-  currentCode = code;
-  const test = allTests[code];
-  questions = test.order.map(qid => ({ id: qid, type: test.types[qid] }));
-  document.getElementById("codeScreen").style.display = "none";
-  document.getElementById("testScreen").style.display = "block";
-  render();
+
+  try {
+    const res = await fetch(`${API_URL}?code=${encodeURIComponent(code)}`);
+    if (!res.ok) {
+      document.getElementById("codeError").style.display = "block";
+      return;
+    }
+    const data = await res.json();
+    currentCode = code;
+    questions = data.order.map(qid => ({ id: qid, type: data.types[qid] }));
+    document.getElementById("codeScreen").style.display = "none";
+    document.getElementById("testScreen").style.display = "block";
+    render();
+  } catch (e) {
+    document.getElementById("codeError").style.display = "block";
+  }
 };
 
 function updateProgress() {
